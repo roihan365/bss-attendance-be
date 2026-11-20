@@ -1,0 +1,199 @@
+info:
+  name: Login
+  type: http
+  seq: 1
+
+http:
+  method: POST
+  url: "{{base_url}}auth/login"
+  headers:
+    - name: Content-Type
+      value: application/json
+    - name: Accept
+      value: application/json
+  body:
+    type: json
+    data: |-
+      {
+        "email": "roy@ganteng.com",
+        "password": "okgas123"
+      }
+
+runtime:
+  scripts:
+    - type: after-response
+      code: |-
+        const resData = res.body ? res.body.data : (res.getBody ? res.getBody().data : null);
+                if (resData && resData.token) {
+                  bru.setVar("token", resData.token);
+                  bru.setEnvVar("token", resData.token);
+                  console.log("Token tersimpan:", resData.token);
+                } else {
+                  console.warn("Response tidak memiliki token. Pastikan response 200 OK dan database sudah di-seed.");
+                }
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false
+
+examples:
+  - name: login success
+    request:
+      url: "{{base_url}}auth/login"
+      method: POST
+      headers:
+        - name: Content-Type
+          value: application/json
+        - name: Accept
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "email": "roy@ganteng.com",
+            "password": "okgas123"
+          }
+    response:
+      status: 200
+      statusText: OK
+      headers:
+        - name: date
+          value: Fri, 20 Nov 2026 13:00:46 GMT
+        - name: server
+          value: Apache/2.4.62 (Win64) OpenSSL/3.0.15 PHP/8.3.16
+        - name: x-powered-by
+          value: PHP/8.3.16
+        - name: cache-control
+          value: no-cache, private
+        - name: access-control-allow-origin
+          value: "*"
+        - name: keep-alive
+          value: timeout=5, max=100
+        - name: connection
+          value: Keep-Alive
+        - name: transfer-encoding
+          value: chunked
+        - name: content-type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "success": true,
+            "message": "sukses login",
+            "data": {
+              "token": "1|vvG4FE55OZHJKYLA0k9qVgRbAKUi5eEJOXsvePnE6525794b",
+              "user": {
+                "id": 1,
+                "name": "Roy Ganteng",
+                "email": "roy@ganteng.com",
+                "email_verified_at": "2026-11-20T13:00:42.000000Z",
+                "created_at": "2026-11-20T13:00:43.000000Z",
+                "updated_at": "2026-11-20T13:00:43.000000Z"
+              }
+            }
+          }
+  - name: error - email not found
+    request:
+      url: "{{base_url}}auth/login"
+      method: POST
+      headers:
+        - name: Content-Type
+          value: application/json
+        - name: Accept
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "email": "roy@ganteng.com4",
+            "password": "okgas1234"
+          }
+    response:
+      status: 404
+      statusText: Not Found
+      headers:
+        - name: date
+          value: Fri, 20 Nov 2026 13:01:40 GMT
+        - name: server
+          value: Apache/2.4.62 (Win64) OpenSSL/3.0.15 PHP/8.3.16
+        - name: x-powered-by
+          value: PHP/8.3.16
+        - name: cache-control
+          value: no-cache, private
+        - name: access-control-allow-origin
+          value: "*"
+        - name: keep-alive
+          value: timeout=5, max=100
+        - name: connection
+          value: Keep-Alive
+        - name: transfer-encoding
+          value: chunked
+        - name: content-type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "success": false,
+            "message": "Email tidak ditemukan",
+            "errors": null
+          }
+  - name: error - password salah
+    request:
+      url: "{{base_url}}auth/login"
+      method: POST
+      headers:
+        - name: Content-Type
+          value: application/json
+        - name: Accept
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "email": "roy@ganteng.com",
+            "password": "okgas1234"
+          }
+    response:
+      status: 401
+      statusText: Unauthorized
+      headers:
+        - name: date
+          value: Fri, 20 Nov 2026 13:02:02 GMT
+        - name: server
+          value: Apache/2.4.62 (Win64) OpenSSL/3.0.15 PHP/8.3.16
+        - name: x-powered-by
+          value: PHP/8.3.16
+        - name: cache-control
+          value: no-cache, private
+        - name: access-control-allow-origin
+          value: "*"
+        - name: keep-alive
+          value: timeout=5, max=100
+        - name: connection
+          value: Keep-Alive
+        - name: transfer-encoding
+          value: chunked
+        - name: content-type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "success": false,
+            "message": "Password tidak cocok",
+            "errors": null
+          }
+
+docs: |
+  ### Login User
+  Endpoint untuk autentikasi user dan mendapatkan Sanctum Bearer Token.
+  Data default mengacu pada DatabaseSeeder:
+  - **Email**: `roy@ganteng.com`
+  - **Password**: `okgas123`
+
+  *Script Post-Response & Post-Response Variable akan otomatis menyimpan token ke variabel `{{token}}`.*

@@ -1,0 +1,76 @@
+info:
+  name: Logout
+  type: http
+  seq: 3
+
+http:
+  method: POST
+  url: "{{base_url}}auth/logout"
+  headers:
+    - name: Accept
+      value: application/json
+    - name: Authorization
+      value: Bearer {{token}}
+  auth:
+    type: bearer
+    token: "{{token}}"
+
+runtime:
+  scripts:
+    - type: after-response
+      code: |-
+        bru.setVar("token", "");
+                bru.setEnvVar("token", "");
+                console.log("Token dibersihkan");
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false
+
+examples:
+  - name: error - sudah logout
+    request:
+      url: "{{base_url}}auth/logout"
+      method: POST
+      headers:
+        - name: Accept
+          value: application/json
+        - name: Authorization
+          value: Bearer {{token}}
+    response:
+      status: 500
+      statusText: Internal Server Error
+      headers:
+        - name: date
+          value: Fri, 20 Nov 2026 13:02:38 GMT
+        - name: server
+          value: Apache/2.4.62 (Win64) OpenSSL/3.0.15 PHP/8.3.16
+        - name: vary
+          value: Authorization
+        - name: x-powered-by
+          value: PHP/8.3.16
+        - name: cache-control
+          value: no-cache, private
+        - name: access-control-allow-origin
+          value: "*"
+        - name: connection
+          value: close
+        - name: transfer-encoding
+          value: chunked
+        - name: content-type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "success": false,
+            "message": "anda sedang tidak login",
+            "errors": null
+          }
+
+docs: |
+  ### Logout User
+  Menghapus personal access token user saat ini dari database.

@@ -1,0 +1,242 @@
+info:
+  name: Sinkronisasi Absensi Offline
+  type: http
+  seq: 5
+
+http:
+  method: POST
+  url: "{{base_url}}attendance/sync-offline"
+  headers:
+    - name: Content-Type
+      value: application/json
+    - name: Accept
+      value: application/json
+    - name: Authorization
+      value: Bearer {{token}}
+  body:
+    type: json
+    data: |-
+      {
+        "attendances": [
+          {
+            "uuid": "a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d",
+            "type": "checkin",
+            "timestamps": "2026-11-19 08:02:15",
+            "latitude": -6.214500,
+            "longitude": 106.845100,
+            "location_name": "Site Proyek BSS - Sektor Utara"
+          },
+          {
+            "uuid": "b2c3d4e5-f6a7-4b8c-9d0e-1f2a3b4c5d6e",
+            "type": "checkout",
+            "timestamps": "2026-11-19 17:15:40",
+            "latitude": -6.214500,
+            "longitude": 106.845100,
+            "location_name": "Site Proyek BSS - Sektor Utara"
+          }
+        ]
+      }
+  auth:
+    type: bearer
+    token: "{{token}}"
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false
+
+examples:
+  - name: success
+    request:
+      url: "{{base_url}}attendance/sync-offline"
+      method: POST
+      headers:
+        - name: Content-Type
+          value: application/json
+        - name: Accept
+          value: application/json
+        - name: Authorization
+          value: Bearer {{token}}
+      body:
+        type: json
+        data: |-
+          {
+            "attendances": [
+              {
+                "uuid": "a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d",
+                "type": "checkin",
+                "timestamps": "2026-11-19 08:02:15",
+                "latitude": -6.214500,
+                "longitude": 106.845100,
+                "location_name": "Site Proyek BSS - Sektor Utara"
+              },
+              {
+                "uuid": "b2c3d4e5-f6a7-4b8c-9d0e-1f2a3b4c5d6e",
+                "type": "checkout",
+                "timestamps": "2026-11-19 17:15:40",
+                "latitude": -6.214500,
+                "longitude": 106.845100,
+                "location_name": "Site Proyek BSS - Sektor Utara"
+              }
+            ]
+          }
+    response:
+      status: 200
+      statusText: OK
+      headers:
+        - name: date
+          value: Fri, 20 Nov 2026 13:04:54 GMT
+        - name: server
+          value: Apache/2.4.62 (Win64) OpenSSL/3.0.15 PHP/8.3.16
+        - name: vary
+          value: Authorization
+        - name: x-powered-by
+          value: PHP/8.3.16
+        - name: cache-control
+          value: no-cache, private
+        - name: access-control-allow-origin
+          value: "*"
+        - name: keep-alive
+          value: timeout=5, max=100
+        - name: connection
+          value: Keep-Alive
+        - name: transfer-encoding
+          value: chunked
+        - name: content-type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "success": true,
+            "message": "Sinkronisasi berhasil.",
+            "data": {
+              "total_received": 2,
+              "total_saved": 2,
+              "total_skipped": 0,
+              "data": [
+                {
+                  "uuid": "a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d",
+                  "user_id": 1,
+                  "type": "checkin",
+                  "timestamps": "2026-11-19T08:02:15.000000Z",
+                  "latitude": -6.2145,
+                  "longitude": 106.8451,
+                  "location_name": "Site Proyek BSS - Sektor Utara",
+                  "sync_status": true,
+                  "updated_at": "2026-11-20T13:04:54.000000Z",
+                  "created_at": "2026-11-20T13:04:54.000000Z",
+                  "id": 3
+                },
+                {
+                  "uuid": "b2c3d4e5-f6a7-4b8c-9d0e-1f2a3b4c5d6e",
+                  "user_id": 1,
+                  "type": "checkout",
+                  "timestamps": "2026-11-19T17:15:40.000000Z",
+                  "latitude": -6.2145,
+                  "longitude": 106.8451,
+                  "location_name": "Site Proyek BSS - Sektor Utara",
+                  "sync_status": true,
+                  "updated_at": "2026-11-20T13:04:54.000000Z",
+                  "created_at": "2026-11-20T13:04:54.000000Z",
+                  "id": 4
+                }
+              ],
+              "skipped": []
+            }
+          }
+  - name: success - beberapa id sudah pernah sync
+    request:
+      url: "{{base_url}}attendance/sync-offline"
+      method: POST
+      headers:
+        - name: Content-Type
+          value: application/json
+        - name: Accept
+          value: application/json
+        - name: Authorization
+          value: Bearer {{token}}
+      body:
+        type: json
+        data: |-
+          {
+            "attendances": [
+              {
+                "uuid": "a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d",
+                "type": "checkin",
+                "timestamps": "2026-11-19 08:02:15",
+                "latitude": -6.214500,
+                "longitude": 106.845100,
+                "location_name": "Site Proyek BSS - Sektor Utara"
+              },
+              {
+                "uuid": "b2c3d4e5-f6a7-4b8c-9d0e-1f2a3b4c5d6e",
+                "type": "checkout",
+                "timestamps": "2026-11-19 17:15:40",
+                "latitude": -6.214500,
+                "longitude": 106.845100,
+                "location_name": "Site Proyek BSS - Sektor Utara"
+              }
+            ]
+          }
+    response:
+      status: 200
+      statusText: OK
+      headers:
+        - name: date
+          value: Fri, 20 Nov 2026 13:05:05 GMT
+        - name: server
+          value: Apache/2.4.62 (Win64) OpenSSL/3.0.15 PHP/8.3.16
+        - name: vary
+          value: Authorization
+        - name: x-powered-by
+          value: PHP/8.3.16
+        - name: cache-control
+          value: no-cache, private
+        - name: access-control-allow-origin
+          value: "*"
+        - name: keep-alive
+          value: timeout=5, max=100
+        - name: connection
+          value: Keep-Alive
+        - name: transfer-encoding
+          value: chunked
+        - name: content-type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "success": true,
+            "message": "Sinkronisasi berhasil.",
+            "data": {
+              "total_received": 2,
+              "total_saved": 0,
+              "total_skipped": 2,
+              "data": [],
+              "skipped": [
+                {
+                  "uuid": "a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d",
+                  "type": "checkin",
+                  "reason": "UUID sudah terdaftar."
+                },
+                {
+                  "uuid": "b2c3d4e5-f6a7-4b8c-9d0e-1f2a3b4c5d6e",
+                  "type": "checkout",
+                  "reason": "UUID sudah terdaftar."
+                }
+              ]
+            }
+          }
+
+docs: |
+  ### Sinkronisasi Absensi Offline (Batch)
+  Endpoint untuk mengirimkan kumpulan absensi yang tersimpan di perangkat (local storage mobile app) saat sedang offline ke server.
+
+  **Fitur:**
+  - Diproses dalam satu Database Transaction.
+  - Otomatis diurutkan kronologis (ascending) sebelum diproses.
+  - Memeriksa duplikasi UUID & duplikasi absensi pada hari yang sama.
+  - Mengembalikan daftar `data` (tersimpan) dan `skipped` (dilewati).

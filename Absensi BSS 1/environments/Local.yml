@@ -1,0 +1,8 @@
+name: Local
+variables:
+  - name: base_url
+    value: http://bss-attendance-be.test/api/
+    description: Base URL API Backend
+  - name: token
+    value: 2|CLl32AiAnZjUru4NmyBjHBbFPJMEx6G56ppFBZUL465cc71e
+    description: Bearer Token dari login (terisi otomatis setelah login)
