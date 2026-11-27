@@ -10,7 +10,7 @@ http:
     - name: Accept
       value: application/json
     - name: Authorization
-      value: Bearer {{token}}
+      value: "{{token}}"
   auth:
     type: bearer
     token: "{{token}}"

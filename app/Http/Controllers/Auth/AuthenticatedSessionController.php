@@ -26,6 +26,21 @@ class AuthenticatedSessionController extends Controller
     {
         $request->authenticate();
 
+        $user = $request->user();
+
+        // Cegah user yang tidak memiliki izin view-dashboard login melalui web dashboard
+        if (! $user || ! $user->canAccessWebDashboard()) {
+            Auth::guard('web')->logout();
+
+            $request->session()->invalidate();
+            $request->session()->regenerateToken();
+
+            return redirect()->route('login')->with(
+                'error',
+                'Akses ditolak! Akun karyawan hanya dapat menggunakan aplikasi mobile untuk absensi.'
+            );
+        }
+
         $request->session()->regenerate();
 
         return redirect()->intended(route('dashboard', absolute: false));

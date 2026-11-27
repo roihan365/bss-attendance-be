@@ -1,0 +1,6 @@
+name: Prod
+variables:
+  - name: base_url
+    value: https://attendance-bss.ahay.my.id/api/
+  - name: token
+    value: 20|5KnfT7hYyxIhsccBuGltebt6kv0maEVOPYu9KYls7ee84a44

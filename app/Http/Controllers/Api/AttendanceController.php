@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Helpers\ApiResponse;
 use App\Http\Controllers\Controller;
 use App\Models\Attendance;
+use App\Services\GeofenceService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -15,6 +16,8 @@ use Throwable;
 
 class AttendanceController extends Controller
 {
+    public function __construct(protected GeofenceService $geofenceService) {}
+
     /**
      * Mendapatkan status absensi user untuk hari ini.
      */
@@ -27,28 +30,52 @@ class AttendanceController extends Controller
                 return ApiResponse::error('Unauthorized', null, 401);
             }
 
-            $attendances = Attendance::where('user_id', $user->id)
-                ->whereDate('timestamps', Carbon::today())
+            $today = Carbon::today();
+            $attendances = Attendance::with('workLocation')
+                ->where('user_id', $user->id)
+                ->whereDate('timestamps', $today)
                 ->orderByDesc('timestamps')
                 ->get();
 
             $checkin = $attendances->firstWhere('type', 'checkin');
             $checkout = $attendances->firstWhere('type', 'checkout');
 
-            // TODO: NEXT TAMBAHKAN KONFIGURASI LOKASI OFFICE DAN WORKING HOURS
+            $approvedLeave = $user->approvedLeaveOn($today);
+            $workLocations = $user->activeWorkLocations()->map(fn ($loc) => [
+                'id' => $loc->id,
+                'name' => $loc->name,
+                'code' => $loc->code,
+                'address' => $loc->address,
+                'latitude' => $loc->latitude,
+                'longitude' => $loc->longitude,
+                'radius_meters' => $loc->radius_meters,
+            ])->values();
 
             return ApiResponse::success([
                 'checked_in' => ! is_null($checkin),
                 'checked_out' => ! is_null($checkout),
 
-                'can_checkin' => is_null($checkin),
-                'can_checkout' => ! is_null($checkin) && is_null($checkout),
+                'on_leave' => ! is_null($approvedLeave),
+                'leave' => $approvedLeave ? [
+                    'id' => $approvedLeave->id,
+                    'type' => $approvedLeave->leaveType?->name,
+                    'code' => $approvedLeave->leaveType?->code,
+                    'start_date' => $approvedLeave->start_date->toDateString(),
+                    'end_date' => $approvedLeave->end_date->toDateString(),
+                    'reason' => $approvedLeave->reason,
+                ] : null,
+
+                'can_checkin' => is_null($checkin) && is_null($approvedLeave),
+                'can_checkout' => ! is_null($checkin) && is_null($checkout) && is_null($approvedLeave),
+
+                'is_flexible_location' => (bool) ($user->employee?->is_flexible_location ?? false),
+                'work_locations' => $workLocations,
 
                 'checkin' => $checkin,
                 'checkout' => $checkout,
             ], 'Attendance status fetched');
         } catch (Throwable $th) {
-            Log::error('Gagal mengambil status absensi hari ini: ' . $th->getMessage(), [
+            Log::error('Gagal mengambil status absensi hari ini: '.$th->getMessage(), [
                 'user_id' => $request->user()?->id,
                 'trace' => $th->getTraceAsString(),
             ]);
@@ -69,7 +96,7 @@ class AttendanceController extends Controller
                 return ApiResponse::error('Unauthorized', null, 401);
             }
 
-            $query = Attendance::where('user_id', $user->id);
+            $query = Attendance::with('workLocation')->where('user_id', $user->id);
 
             // Filter rentang tanggal jika disediakan
             if ($request->filled('start_date') && $request->filled('end_date')) {
@@ -98,7 +125,7 @@ class AttendanceController extends Controller
 
             return ApiResponse::success($attendances, 'Riwayat absensi berhasil diambil.');
         } catch (Throwable $th) {
-            Log::error('Gagal mengambil riwayat absensi: ' . $th->getMessage(), [
+            Log::error('Gagal mengambil riwayat absensi: '.$th->getMessage(), [
                 'user_id' => $request->user()?->id,
                 'trace' => $th->getTraceAsString(),
             ]);
@@ -108,7 +135,7 @@ class AttendanceController extends Controller
     }
 
     /**
-     * Menyimpan absensi real-time (checkin / checkout) dengan DB Transaction & locking.
+     * Menyimpan absensi real-time (checkin / checkout) dengan DB Transaction & validasi geofence.
      */
     public function saveAttendance(Request $request)
     {
@@ -150,6 +177,37 @@ class AttendanceController extends Controller
 
         $timestamp = Carbon::parse($request->timestamps);
         $attendanceDate = $timestamp->toDateString();
+
+        // Cek apakah user sedang dalam masa izin/cuti yang disetujui pada tanggal ini
+        $approvedLeave = $user->approvedLeaveOn($attendanceDate);
+        if ($approvedLeave) {
+            return ApiResponse::error(
+                "Anda tidak perlu absen karena memiliki {$approvedLeave->leaveType?->name} yang disetujui pada tanggal {$attendanceDate}.",
+                null,
+                422
+            );
+        }
+
+        // Evaluasi Geofence (Lokasi Kerja)
+        $geofence = $this->geofenceService->evaluate(
+            $user,
+            (float) $request->latitude,
+            (float) $request->longitude
+        );
+
+        if (! $geofence['allowed']) {
+            $nearest = $geofence['work_location'];
+
+            return ApiResponse::error(
+                "Lokasi Anda berada di luar radius kantor yang diizinkan ({$geofence['distance_meters']}m dari {$nearest?->name}, maksimal {$nearest?->radius_meters}m).",
+                [
+                    'distance_meters' => $geofence['distance_meters'],
+                    'allowed_radius_meters' => $nearest?->radius_meters,
+                    'nearest_location' => $nearest?->name,
+                ],
+                422
+            );
+        }
 
         DB::beginTransaction();
 
@@ -213,27 +271,30 @@ class AttendanceController extends Controller
                 'latitude' => $request->latitude,
                 'longitude' => $request->longitude,
                 'location_name' => $request->location_name,
+                'work_location_id' => $geofence['work_location']?->id,
+                'distance_meters' => $geofence['distance_meters'],
+                'is_out_of_range' => false,
                 'sync_status' => true,
             ]);
 
             DB::commit();
 
             return ApiResponse::success(
-                $attendance,
+                $attendance->load('workLocation'),
                 'Absensi berhasil disimpan.',
                 201
             );
         } catch (Throwable $th) {
             DB::rollBack();
 
-            Log::error('Gagal menyimpan absensi: ' . $th->getMessage(), [
+            Log::error('Gagal menyimpan absensi: '.$th->getMessage(), [
                 'user_id' => $user->id,
                 'payload' => $request->except(['password']),
                 'trace' => $th->getTraceAsString(),
             ]);
 
             return ApiResponse::error(
-                'Gagal menyimpan data absensi: ' . $th->getMessage(),
+                'Gagal menyimpan data absensi: '.$th->getMessage(),
                 null,
                 500
             );
@@ -242,6 +303,7 @@ class AttendanceController extends Controller
 
     /**
      * Melakukan sinkronisasi data absensi offline secara batch dalam DB Transaction.
+     * Absensi di luar radius tetap diterima dan ditandai dengan flag is_out_of_range = true.
      */
     public function sync(Request $request)
     {
@@ -302,6 +364,7 @@ class AttendanceController extends Controller
                         'type' => $item['type'],
                         'reason' => 'UUID sudah terdaftar.',
                     ];
+
                     continue;
                 }
 
@@ -321,10 +384,18 @@ class AttendanceController extends Controller
                         'type' => $item['type'],
                         'reason' => "Sudah melakukan {$item['type']} pada tanggal {$attendanceDate}.",
                     ];
+
                     continue;
                 }
 
-                // 3. Simpan data absensi
+                // 3. Evaluasi Geofence (tetap diterima untuk offline sync, ditandai jika di luar radius)
+                $geofence = $this->geofenceService->evaluate(
+                    $user,
+                    (float) $item['latitude'],
+                    (float) $item['longitude']
+                );
+
+                // 4. Simpan data absensi
                 $attendance = Attendance::create([
                     'uuid' => $item['uuid'],
                     'user_id' => $user->id,
@@ -333,6 +404,9 @@ class AttendanceController extends Controller
                     'latitude' => $item['latitude'],
                     'longitude' => $item['longitude'],
                     'location_name' => $item['location_name'],
+                    'work_location_id' => $geofence['work_location']?->id,
+                    'distance_meters' => $geofence['distance_meters'],
+                    'is_out_of_range' => $geofence['is_out_of_range'],
                     'sync_status' => true,
                 ]);
 
@@ -352,13 +426,13 @@ class AttendanceController extends Controller
         } catch (Throwable $th) {
             DB::rollBack();
 
-            Log::error('Sinkronisasi absensi offline gagal: ' . $th->getMessage(), [
+            Log::error('Sinkronisasi absensi offline gagal: '.$th->getMessage(), [
                 'user_id' => $user->id,
                 'trace' => $th->getTraceAsString(),
             ]);
 
             return ApiResponse::error(
-                'Sinkronisasi gagal: ' . $th->getMessage(),
+                'Sinkronisasi gagal: '.$th->getMessage(),
                 null,
                 500
             );

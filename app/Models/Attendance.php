@@ -15,6 +15,9 @@ class Attendance extends Model
         'latitude',
         'longitude',
         'location_name',
+        'work_location_id',
+        'distance_meters',
+        'is_out_of_range',
         'sync_status',
     ];
 
@@ -29,6 +32,8 @@ class Attendance extends Model
             'timestamps' => 'datetime',
             'latitude' => 'float',
             'longitude' => 'float',
+            'distance_meters' => 'integer',
+            'is_out_of_range' => 'boolean',
             'sync_status' => 'boolean',
         ];
     }
@@ -39,5 +44,13 @@ class Attendance extends Model
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
+    }
+
+    /**
+     * Get the matched work location for this attendance.
+     */
+    public function workLocation(): BelongsTo
+    {
+        return $this->belongsTo(WorkLocation::class);
     }
 }
