@@ -1,39 +1,53 @@
 # Web Dashboard & Manajemen Data
 
-Web Dashboard dirancang untuk pengguna yang memiliki izin `view-dashboard` (seperti **Superadmin**, **HR**, dan **Leader / Admin Divisi**) menggunakan Blade Components, Tailwind CSS v3, Alpine.js, dan SweetAlert2.
+Web Dashboard dirancang untuk pengguna yang memiliki izin `view-dashboard` (**Superadmin**, **HR**, dan **Leader / Admin Divisi**) menggunakan Blade Components, Tailwind CSS v3, Alpine.js, dan SweetAlert2.
 
 ---
 
-## 1. Layout & Navigasi Responsif
-- **Desktop (`lg` ke atas)**: Sidebar tetap di sisi kiri (`resources/views/layouts/sidebar-content.blade.php`) dan header atas sticky.
-- **Mobile & Tablet (`< lg`)**: Sidebar berubah menjadi *off-canvas drawer* dengan animasi Alpine.js dan tombol hamburger pada topbar.
-- **Multi-Role Badge**: Sidebar menampilkan seluruh role yang dimiliki user serta kode divisi karyawan.
-- **Notifikasi & Konfirmasi**: Seluruh pesan sukses, error, validasi, serta konfirmasi hapus/persetujuan menggunakan **SweetAlert2**.
+## 1. Layout, Komponen & Interaktivitas
+- **Layout Responsif (`resources/views/layouts/app.blade.php`)**:
+  - **Desktop (`lg` ke atas)**: Sidebar tetap di sisi kiri (`sidebar-content.blade.php`) dengan topbar sticky.
+  - **Mobile & Tablet (`< lg`)**: Sidebar berubah menjadi *off-canvas drawer* dengan animasi Alpine.js dan backdrop blur.
+- **Komponen Reusable (`resources/views/components/`)**:
+  - `<x-stat-card>`: Kartu metrik dengan animasi counter angka.
+  - `<x-card>`: Kontainer kartu dengan dukungan slot `action`, `footer`, dan mode `collapsible`.
+  - `<x-progress-bar>`: Bar progres animasi untuk rasio kehadiran.
+  - `<x-badge>`: Label status warna-warni (`success`, `danger`, `warning`, `info`, `primary`, `purple`, `neutral`).
+  - `<x-sidebar-link>`: Item navigasi sidebar dengan status aktif.
+- **Notifikasi & Konfirmasi**: Seluruh flash message (`success`, `error`, `warning`, `$errors`) serta dialog konfirmasi hapus/approval menggunakan **SweetAlert2**.
 
 ---
 
-## 2. Halaman & Fitur Superadmin (`/superadmin/*`)
+## 2. Logika Perhitungan Metrik Dashboard (`DashboardController`)
+- **Peserta Absensi**: Dihitung dari tabel `employees` yang aktif (`Employee::where('is_active', true)`), baik secara global maupun per divisi.
+- **`totalCheckin`**: Jumlah karyawan unik yang sudah `checkin` hari ini.
+- **`totalCheckout`**: Jumlah karyawan unik yang sudah `checkout` hari ini.
+- **`totalIzin`**: Jumlah karyawan unik yang memiliki pengajuan izin berstatus `approved` pada tanggal hari ini.
+- **`belumHadir`**: `max(0, totalKaryawan - totalCheckin - totalIzin)` — karyawan yang sedang izin resmi tidak dianggap Alfa/Belum Hadir.
+- **`persenHadir`**: `round((totalCheckin / totalKaryawan) * 100)`.
 
+---
+
+## 3. Daftar Menu & Modul Web
+
+### A. Modul Superadmin (`/superadmin/*`, khusus role `superadmin`)
 | Menu | Route | Deskripsi |
 |---|---|---|
-| **Dashboard** | `/dashboard` | Live clock, donut chart kehadiran, progress bar per status, ringkasan akordeon per divisi, filter divisi, dan tabel pencarian instan aktivitas absensi hari ini |
-| **Data Absensi Global** | `/superadmin/attendance` | Monitoring seluruh log absensi lintas divisi dengan filter tanggal, divisi, dan tipe |
-| **Persetujuan Izin & Cuti** | `/superadmin/leave-requests` | Monitoring dan pemrosesan persetujuan izin seluruh divisi beserta pratinjau lampiran |
-| **Lokasi Tempat Kerja** | `/superadmin/work-locations` | CRUD lokasi kantor/site dengan peta interaktif Leaflet.js dan pengaturan radius |
-| **Jenis Izin & Hierarki** | `/superadmin/leave-types` | Pengaturan jenis izin, wajib lampiran, jumlah level approval, dan persetujuan final HR |
+| **Dashboard** | `/dashboard` | Live clock, donut chart kehadiran, progress bar, ringkasan akordeon per divisi, filter divisi, dan pencarian instan tabel |
+| **Data Absensi Global** | `/superadmin/attendance` | Monitoring log absensi lintas divisi (filter tanggal, divisi, tipe, dan pencarian) |
+| **Persetujuan Izin & Cuti** | `/superadmin/leave-requests` | Monitoring dan **Superadmin Direct Bypass** (langsung approve/reject tanpa menunggu alur) |
+| **Lokasi Tempat Kerja** | `/superadmin/work-locations` | CRUD lokasi kantor/site dengan peta interaktif Leaflet.js dan radius geofence |
+| **Jenis Izin & Alur** | `/superadmin/leave-types` | Step Builder dinamis (Tingkat 1, 2, 3...) dan aturan wajib lampiran |
 | **Divisi Kantor** | `/superadmin/divisions` | CRUD master divisi perusahaan |
 | **Master Jabatan** | `/superadmin/positions` | CRUD jabatan (`positions`), level hierarki, dan penandaan fungsi HR (`is_hr`) |
-| **Karyawan & User** | `/superadmin/users` | CRUD akun login (`users`) + profil karyawan (`employees`), penugasan multi-role, divisi, jabatan, atasan langsung, mode freelance, dan multi-lokasi kerja |
-| **Hierarki Organisasi** | `/superadmin/hierarchy` | Pohon hierarki interaktif berbasis `employees.supervisor_id` dengan filter divisi, pencarian, dan tombol expand/collapse |
-| **Role & Hak Akses** | `/superadmin/roles` | Manajemen role dinamis dan mapping permission |
+| **Karyawan & User** | `/superadmin/users` | CRUD akun login (`users`) + profil karyawan (`employees`), multi-role, divisi, jabatan, `supervisor_id_1`, `supervisor_id_2`, mode freelance, dan multi-lokasi |
+| **Hierarki Organisasi** | `/superadmin/hierarchy` | Pohon hierarki interaktif berbasis `employees.supervisor_id_1` |
+| **Role & Hak Akses** | `/superadmin/roles` | Manajemen role dinamis & mapping permission |
 | **Master Permission** | `/superadmin/permissions` | Manajemen daftar permission sistem |
 
----
-
-## 3. Halaman & Fitur Leader / Admin Divisi (`/admin/*`)
-
+### B. Modul Leader / HR / Admin Divisi (`/admin/*`)
 | Menu | Route | Deskripsi |
 |---|---|---|
-| **Dashboard Divisi** | `/dashboard` | Ringkasan kehadiran khusus divisi (menghitung seluruh `Employee` aktif di divisi), widget checklist status hadir/izin karyawan (tab Semua/Hadir/Belum), dan pencarian instan |
+| **Dashboard** | `/dashboard` | HR melihat Dashboard Global (`view-all-attendance`); Leader melihat Dashboard Divisi lengkap dengan widget checklist status hadir/izin karyawan (tab Semua/Hadir/Belum) |
 | **Absensi Divisi Saya** | `/admin/attendance` | Riwayat absensi karyawan di divisi |
-| **Izin & Persetujuan** | `/admin/leave-requests` | Terdiri dari 3 tab Alpine.js: **Menunggu Persetujuan Saya**, **Riwayat Divisi**, dan **Pengajuan Izin Saya** (agar Leader/Admin dapat mengajukan izin pribadi ke atasannya) |
+| **Izin & Persetujuan** | `/admin/leave-requests` | 4 tab interaktif: *Menunggu Persetujuan Saya*, *Menunggu Tahap Sebelumnya*, *Riwayat (Divisi / Lintas Divisi untuk HR)*, dan *Pengajuan Izin Saya* |

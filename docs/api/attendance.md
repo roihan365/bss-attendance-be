@@ -1,13 +1,17 @@
 # Attendance API
 
-Seluruh endpoint di bawah ini memerlukan header `Authorization: Bearer <token>`.
+Seluruh endpoint di bawah ini memerlukan header:
+```http
+Accept: application/json
+Authorization: Bearer <token>
+```
 
 ---
 
 ## 1. Status Absensi Hari Ini
 `GET /api/attendance/today`
 
-Mengambil status Check-In/Check-Out hari ini, status izin (`on_leave`), dan daftar lokasi kerja aktif milik user.
+Mengambil status Check-In/Check-Out hari ini, status izin (`on_leave`), mode lokasi fleksibel, dan daftar lokasi kerja aktif milik karyawan.
 
 ### Response `200 OK`
 ```json
@@ -36,7 +40,7 @@ Mengambil status Check-In/Check-Out hari ini, status izin (`on_leave`), dan daft
     "checkin": {
       "id": 10,
       "uuid": "550e8400-e29b-41d4-a716-446655440000",
-      "user_id": 4,
+      "user_id": 5,
       "type": "checkin",
       "timestamps": "2026-11-27T08:05:00.000000Z",
       "latitude": -6.224694,
@@ -52,7 +56,8 @@ Mengambil status Check-In/Check-Out hari ini, status izin (`on_leave`), dan daft
 }
 ```
 
-> Jika karyawan sedang dalam masa izin yang disetujui hari ini, `on_leave` bernilai `true`, `leave` berisi ringkasan izin, dan `can_checkin` / `can_checkout` bernilai `false`.
+> **Perilaku Saat Sedang Izin (`on_leave: true`)**:
+> Jika karyawan memiliki izin berstatus `approved` pada tanggal hari ini, maka `on_leave` bernilai `true`, `can_checkin` & `can_checkout` bernilai `false`, dan field `leave` berisi ringkasan izin (`id`, `type`, `code`, `start_date`, `end_date`, `reason`).
 
 ---
 
@@ -72,7 +77,15 @@ Mengambil status Check-In/Check-Out hari ini, status izin (`on_leave`), dan daft
 ## 3. Simpan Absensi Real-Time
 `POST /api/attendance/save`
 
-Menyimpan absensi Check-In atau Check-Out secara real-time dengan validasi idempotensi UUID, cek izin aktif, dan validasi geofencing Haversine.
+Menyimpan absensi Check-In atau Check-Out secara real-time dengan urutan validasi:
+1. Validasi payload (`type`, `timestamps`, `latitude`, `longitude`, `location_name`, opsional `uuid`).
+2. Cek apakah karyawan sedang dalam masa izin `approved` pada tanggal tersebut → jika ya, ditolak (`422`).
+3. Evaluasi geofencing (`GeofenceService`):
+   - Jika `is_flexible_location = true`: diizinkan di mana saja.
+   - Jika `is_flexible_location = false`: wajib berada dalam `radius_meters` salah satu `work_locations` yang ditugaskan. Jika di luar semua radius, ditolak (`422`).
+4. Cek idempotensi `uuid` (jika sudah pernah tersimpan, kembalikan `200` dengan data yang sama).
+5. Cek duplikasi tipe (`checkin`/`checkout` hanya 1x per tanggal → `409 Conflict`).
+6. Jika `checkout`, pastikan sudah `checkin` pada tanggal tersebut (`400 Bad Request`).
 
 ### Request Body
 ```json
@@ -85,18 +98,6 @@ Menyimpan absensi Check-In atau Check-Out secara real-time dengan validasi idemp
   "location_name": "Kantor Pusat BSS"
 }
 ```
-
-| Field | Tipe | Aturan |
-|---|---|---|
-| `uuid` | uuid | Opsional (disarankan untuk idempotensi) |
-| `type` | string | Wajib: `checkin` atau `checkout` |
-| `timestamps` | datetime | Wajib, format tanggal valid |
-| `latitude` | numeric | Wajib (`-90` s/d `90`) |
-| `longitude` | numeric | Wajib (`-180` s/d `180`) |
-| `location_name` | string | Wajib, maksimal 255 karakter |
-
-### Response `201 Created`
-Mengembalikan objek `Attendance` beserta relasi `workLocation`.
 
 ### Response `422 Unprocessable Entity` (Di Luar Radius)
 ```json
@@ -116,7 +117,10 @@ Mengembalikan objek `Attendance` beserta relasi `workLocation`.
 ## 4. Sinkronisasi Absensi Offline (Batch)
 `POST /api/attendance/sync-offline`
 
-Menyinkronkan data absensi yang tersimpan saat perangkat offline. Sistem mengurutkan data secara kronologis dan **tetap menerima** absensi di luar radius dengan menandai `is_out_of_range: true`.
+Menyinkronkan data absensi yang tersimpan saat perangkat offline dalam satu `DB::transaction`:
+- Data otomatis diurutkan secara kronologis berdasarkan `timestamps` (`checkin` diproses sebelum `checkout`).
+- Duplikasi `uuid` atau duplikasi tipe absen di tanggal yang sama akan dimasukkan ke array `skipped` (tidak menggagalkan batch).
+- **Aturan Geofencing Offline**: Absensi di luar radius **tetap diterima dan disimpan**, dengan menandai `is_out_of_range: true`, `distance_meters`, serta `work_location_id` lokasi terdekat.
 
 ### Request Body
 ```json
