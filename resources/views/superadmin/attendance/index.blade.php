@@ -87,8 +87,8 @@
                                 @endif
                             </td>
                             <td class="py-3.5 px-3">
-                                <div class="font-medium text-slate-700">{{ $attendance->timestamps->format('d M Y') }}</div>
-                                <div class="font-mono text-[11px] text-slate-400">{{ $attendance->timestamps->format('H:i:s') }} WIB</div>
+                                <div class="font-medium text-slate-700">{{ $attendance->attended_at?->format('d M Y') }}</div>
+                                <div class="font-mono text-[11px] text-slate-400">{{ $attendance->attended_at?->format('H:i:s') }} WIB</div>
                             </td>
                             <td class="py-3.5 px-3 max-w-xs truncate" title="{{ $attendance->location_name }}">
                                 {{ $attendance->location_name }}

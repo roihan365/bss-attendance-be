@@ -143,8 +143,8 @@ class DashboardController extends Controller
                 'has_checkout' => $checkout !== null,
                 'on_leave' => $leave !== null,
                 'leave_type' => $leave?->leaveType?->name,
-                'checkin_time' => $checkin?->timestamps?->format('H:i'),
-                'checkout_time' => $checkout?->timestamps?->format('H:i'),
+                'checkin_time' => $checkin?->attended_at?->format('H:i'),
+                'checkout_time' => $checkout?->attended_at?->format('H:i'),
             ];
         });
 

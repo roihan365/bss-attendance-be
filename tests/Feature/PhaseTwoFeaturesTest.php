@@ -343,4 +343,26 @@ class PhaseTwoFeaturesTest extends TestCase
             'status' => 'approved',
         ]);
     }
+
+    public function test_dashboard_and_attendance_views_render_attendance_timestamps_without_error(): void
+    {
+        $karyawan = User::where('email', 'karyawan.it@bss.com')->first();
+        $leaderIt = User::where('email', 'admin.it@bss.com')->first();
+        $superadmin = User::where('email', 'superadmin@bss.com')->first();
+        $location = WorkLocation::where('code', 'HO-JKT')->first();
+
+        Sanctum::actingAs($karyawan);
+        $this->postJson('/api/attendance/save', [
+            'type' => 'checkin',
+            'timestamps' => Carbon::now()->toIso8601String(),
+            'latitude' => $location->latitude,
+            'longitude' => $location->longitude,
+            'location_name' => 'Kantor Pusat BSS',
+        ])->assertStatus(201);
+
+        $this->actingAs($superadmin)->get('/dashboard')->assertOk();
+        $this->actingAs($superadmin)->get('/superadmin/attendance')->assertOk();
+        $this->actingAs($leaderIt)->get('/dashboard')->assertOk();
+        $this->actingAs($leaderIt)->get('/admin/attendance')->assertOk();
+    }
 }

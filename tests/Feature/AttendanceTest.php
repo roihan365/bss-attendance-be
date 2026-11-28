@@ -2,9 +2,7 @@
 
 namespace Tests\Feature;
 
-use App\Models\Attendance;
 use App\Models\User;
-use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
 use Laravel\Sanctum\Sanctum;
@@ -109,7 +107,7 @@ class AttendanceTest extends TestCase
         // 1. Checkin
         $this->postJson('/api/attendance/save', [
             'type' => 'checkin',
-            'timestamps' => now()->subHours(8)->toDateTimeString(),
+            'timestamps' => now()->startOfDay()->addHours(8)->toDateTimeString(),
             'latitude' => -6.200000,
             'longitude' => 106.816666,
             'location_name' => 'Kantor Pusat',
@@ -118,7 +116,7 @@ class AttendanceTest extends TestCase
         // 2. Checkout
         $response = $this->postJson('/api/attendance/save', [
             'type' => 'checkout',
-            'timestamps' => now()->toDateTimeString(),
+            'timestamps' => now()->startOfDay()->addHours(17)->toDateTimeString(),
             'latitude' => -6.200000,
             'longitude' => 106.816666,
             'location_name' => 'Kantor Pusat',

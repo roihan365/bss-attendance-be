@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
@@ -52,5 +53,13 @@ class Attendance extends Model
     public function workLocation(): BelongsTo
     {
         return $this->belongsTo(WorkLocation::class);
+    }
+
+    /**
+     * Access the 'timestamps' column safely without colliding with Eloquent's public $timestamps property.
+     */
+    public function getAttendedAtAttribute(): ?Carbon
+    {
+        return $this->getAttribute('timestamps');
     }
 }

@@ -211,7 +211,7 @@
                                         </td>
                                         <td class="py-3 px-4">
                                             <span class="font-mono text-[11px] font-medium text-slate-700 bg-slate-100 px-2 py-0.5 rounded-md">
-                                                {{ $item->timestamps->format('H:i:s') }}
+                                                {{ $item->attended_at?->format('H:i:s') }}
                                             </span>
                                         </td>
                                         <td class="py-3 px-4 max-w-[180px]">
